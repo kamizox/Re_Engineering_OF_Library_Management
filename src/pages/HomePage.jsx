@@ -1,7 +1,7 @@
 // src/pages/HomePage.jsx
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useBooks } from '../hooks/useBooks';
+import { useBooks, useMyBorrows } from '../hooks/useBooks';
 import { useAuth } from '../context/AuthContext';
 import BookGrid from '../components/BookGrid';
 import BookDetailModal from '../components/BookDetailModal';
@@ -16,8 +16,9 @@ const SORT_OPTIONS = [
 ];
 
 export default function HomePage() {
-  const { books, loading, error, addReview } = useBooks();
+  const { books, loading, error, addReview, borrowBook, returnBook } = useBooks();
   const { user } = useAuth();
+  const { borrows } = useMyBorrows(user);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState({ category: 'all', status: 'all', minRating: 0, hasPdf: false, sort: 'newest' });
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,6 +56,7 @@ export default function HomePage() {
     available: books.filter(b => b.status === 'Available').length,
     notAvailable: books.filter(b => b.status === 'Not Available').length,
     withPdf: books.filter(b => b.pdfUrl).length,
+    borrowed: books.reduce((sum, b) => sum + Math.max(0, (b.totalCopies || 0) - (b.availableCopies ?? b.totalCopies ?? 0)), 0),
   }), [books]);
 
   return (
@@ -211,9 +213,12 @@ export default function HomePage() {
 
       {selectedBook && (
         <BookDetailModal
-          book={selectedBook}
+          book={books.find(b => b.id === selectedBook.id) || selectedBook}
           onClose={() => setSelectedBook(null)}
           onAddReview={addReview}
+          activeBorrows={borrows}
+          onBorrow={(b) => borrowBook(b, user)}
+          onReturn={(b) => returnBook(b, user)}
         />
       )}
     </div>

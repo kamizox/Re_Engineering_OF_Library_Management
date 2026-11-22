@@ -1,5 +1,5 @@
 // src/App.jsx
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -67,7 +67,7 @@ export default function App() {
                     <div className="text-center">
                       <span className="text-7xl">🔍</span>
                       <h2 className="font-display text-3xl font-bold mt-4 text-ink-900">Page Not Found</h2>
-                      <a href="/" className="mt-4 inline-block text-amber-600 hover:text-amber-700 font-medium">← Back to Library</a>
+                      <Link to="/" className="mt-4 inline-block text-amber-600 hover:text-amber-700 font-medium">← Back to Library</Link>
                     </div>
                   </div>
                 } />

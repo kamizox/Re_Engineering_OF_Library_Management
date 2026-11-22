@@ -1,7 +1,7 @@
 // src/hooks/useBooks.js
 import { useState, useEffect } from 'react';
 import { db } from '../firebase/config';
-import { ref as dbRef, get, push, set, remove, update, onValue } from 'firebase/database';
+import { ref as dbRef, get, push, set, remove, update, onValue, runTransaction } from 'firebase/database';
 
 // ✅ Cloudinary config (FREE - 25GB free storage)
 const CLOUDINARY_CLOUD_NAME = 'dgrqafarv'; // 👈 Replace with your Cloudinary cloud name
@@ -186,5 +186,50 @@ export function useBooks() {
     }
   }
 
-  return { books, loading, error, addBook, updateBook, deleteBook, addReview };
+
+  // Borrow: lower availableCopies by 1 (atomically) and record the borrow for this user
+  async function borrowBook(book, user) {
+    const bookRef = dbRef(db, `books/${book.id}`);
+    const result = await runTransaction(bookRef, (current) => {
+      if (current === null) return current;
+      if ((current.availableCopies ?? 0) <= 0) return; // abort: someone took the last copy
+      const left = current.availableCopies - 1;
+      return { ...current, availableCopies: left, status: left === 0 ? 'Not Available' : 'Available' };
+    });
+    if (!result.committed) throw new Error('No copies of this book are available right now.');
+    await set(dbRef(db, `borrows/${user.uid}/${book.id}`), {
+      title: book.title,
+      borrowedAt: Date.now(),
+    });
+  }
+
+  // Return: remove the borrow record and raise availableCopies by 1 (never above totalCopies)
+  async function returnBook(book, user) {
+    await remove(dbRef(db, `borrows/${user.uid}/${book.id}`));
+    await runTransaction(dbRef(db, `books/${book.id}`), (current) => {
+      if (current === null) return current;
+      const total = current.totalCopies ?? Infinity;
+      const next = Math.min((current.availableCopies ?? 0) + 1, total);
+      return { ...current, availableCopies: next, status: 'Available' };
+    });
+  }
+
+  return { books, loading, error, addBook, updateBook, deleteBook, addReview, borrowBook, returnBook };
+}
+
+// Live list of the books the logged-in user has borrowed: { [bookId]: { title, borrowedAt } }
+export function useMyBorrows(user) {
+  const [borrows, setBorrows] = useState({});
+
+  useEffect(() => {
+    if (!user) { setBorrows({}); return; }
+    const unsubscribe = onValue(
+      dbRef(db, `borrows/${user.uid}`),
+      (snap) => setBorrows(snap.exists() ? snap.val() : {}),
+      () => setBorrows({})
+    );
+    return () => unsubscribe();
+  }, [user?.uid]);
+
+  return { borrows };
 }

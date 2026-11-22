@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StarDisplay, StarInput } from './StarRating';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { canBorrow } from '../utils/borrowRules';
 
 const STATUS_STYLES = {
   Available: 'bg-emerald-100 text-emerald-700',
@@ -48,13 +49,44 @@ function PdfViewer({ book }) {
   );
 }
 
-export default function BookDetailModal({ book, onClose, onAddReview }) {
+export default function BookDetailModal({ book, onClose, onAddReview, activeBorrows = {}, onBorrow, onReturn }) {
   const { user } = useAuth();
   const [tab, setTab] = useState('info');
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [submitting, setSubmitting] = useState(false);
 
   const reviews = book.reviews ? Object.values(book.reviews) : [];
+
+  // Borrow / return
+  const [borrowBusy, setBorrowBusy] = useState(false);
+  const activeBorrowIds = Object.keys(activeBorrows);
+  const hasBorrowed = activeBorrowIds.includes(book.id);
+  const borrowCheck = canBorrow(user, book, activeBorrowIds);
+
+  const handleBorrow = async () => {
+    if (!borrowCheck.allowed) return toast.error(borrowCheck.reason);
+    setBorrowBusy(true);
+    try {
+      await onBorrow(book);
+      toast.success('Book borrowed!');
+    } catch (err) {
+      toast.error(err.message || 'Could not borrow this book.');
+    } finally {
+      setBorrowBusy(false);
+    }
+  };
+
+  const handleReturn = async () => {
+    setBorrowBusy(true);
+    try {
+      await onReturn(book);
+      toast.success('Book returned!');
+    } catch (err) {
+      toast.error(err.message || 'Could not return this book.');
+    } finally {
+      setBorrowBusy(false);
+    }
+  };
 
   const handleReview = async () => {
     if (!reviewForm.comment.trim()) return toast.error('Write a review comment');
@@ -157,6 +189,19 @@ export default function BookDetailModal({ book, onClose, onAddReview }) {
 
               {/* Action buttons */}
               <div className="flex flex-wrap gap-3 pt-2">
+                {onBorrow && (hasBorrowed ? (
+                  <button onClick={handleReturn} disabled={borrowBusy}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-amber-500 text-white rounded-xl font-semibold hover:bg-amber-600 transition-all disabled:opacity-60">
+                    ↩️ Return Book
+                  </button>
+                ) : (
+                  <button onClick={handleBorrow} disabled={borrowBusy}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all disabled:opacity-60 ${
+                      borrowCheck.allowed ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-ink-200 text-ink-500'
+                    }`}>
+                    📤 Borrow Book
+                  </button>
+                ))}
                 {book.pdfUrl && (
                   <>
                     <button onClick={() => setTab('read')} className="flex items-center gap-2 px-5 py-2.5 bg-ink-900 text-white rounded-xl font-semibold hover:bg-ink-800 transition-all shadow-book">
