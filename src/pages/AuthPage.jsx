@@ -52,7 +52,8 @@ export default function AuthPage() {
     if (!form.email || !form.password) return toast.error('Fill all required fields');
     if (mode === 'signup') {
       if (!form.name.trim()) return toast.error('Enter your name');
-      if (form.password.length < 6) return toast.error('Password must be 6+ characters');
+      // if (form.password.length < 6) return toast.error('Password must be 6+ characters');
+      if (form.password.length < 6 || form.password.length > 22) return toast.error('Password must be 6-22 characters');
       if (form.password !== form.confirm) return toast.error('Passwords do not match');
     }
 

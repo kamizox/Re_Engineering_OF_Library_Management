@@ -6,6 +6,13 @@ const CATEGORIES = ['CSE', 'IT', 'Fiction', 'Self-Help', 'Fantasy', 'Sci-Fi', 'F
 // ✅ Only Available / Not Available (Borrow system removed)
 const STATUSES = ['Available', 'Not Available'];
 
+const MIN_PUBLISH_DATE = '1450-01-01';
+const MAX_COPIES = 10;
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const EMPTY = {
   title: '', author: '', category: 'CSE', publishDate: '',
   coverImage: '', description: '', status: 'Available',
@@ -40,6 +47,17 @@ export default function BookFormModal({ book, onClose, onSubmit }) {
     if (!form.title.trim()) return toast.error('Title is required');
     if (!form.author.trim()) return toast.error('Author is required');
     if (!form.publishDate) return toast.error('Publish date is required');
+    if (form.publishDate < MIN_PUBLISH_DATE || form.publishDate > todayStr()) {
+      return toast.error(`Publish date must be between ${MIN_PUBLISH_DATE} and today`);
+    }
+    const total = Number(form.totalCopies);
+    const available = Number(form.availableCopies);
+    if (!Number.isInteger(total) || total < 0 || total > MAX_COPIES) {
+      return toast.error(`Total copies must be between 0 and ${MAX_COPIES}`);
+    }
+    if (!Number.isInteger(available) || available < 0 || available > total) {
+      return toast.error('Available copies must be between 0 and total copies');
+    }
 
     setSaving(true);
     setUploadStatus('');
@@ -48,7 +66,13 @@ export default function BookFormModal({ book, onClose, onSubmit }) {
 
     try {
       const tagsArr = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
-      const bookData = { ...form, tags: tagsArr, rating: form.rating ? parseFloat(form.rating) : null };
+      // const bookData = { ...form, tags: tagsArr, rating: form.rating ? parseFloat(form.rating) : null };
+      const bookData = {
+        ...form,
+        tags: tagsArr,
+        rating: form.rating ? parseFloat(form.rating) : null,
+        status: available === 0 ? 'Not Available' : form.status,
+      };
 
       const onProgress = (type, progress) => {
         if (type === 'cover') {
@@ -142,27 +166,30 @@ export default function BookFormModal({ book, onClose, onSubmit }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-semibold text-ink-500 uppercase tracking-wider mb-1.5 block">Publish Date *</label>
-              <input type="date" value={form.publishDate} onChange={e => update('publishDate', e.target.value)}
+              <input type="date" min={MIN_PUBLISH_DATE} max={todayStr()} value={form.publishDate} onChange={e => update('publishDate', e.target.value)}
                 className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 text-ink-900" />
             </div>
+            {/* Rating now comes from user reviews (stars), so the admin field is hidden. Kept here in case it is needed again. */}
+            {/*
             <div>
               <label className="text-xs font-semibold text-ink-500 uppercase tracking-wider mb-1.5 block">Rating (0-5)</label>
               <input type="number" min="0" max="5" step="0.1" value={form.rating}
                 onChange={e => update('rating', e.target.value)} placeholder="e.g. 4.5"
                 className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 text-ink-900" />
             </div>
+            */}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-semibold text-ink-500 uppercase tracking-wider mb-1.5 block">Total Copies</label>
-              <input type="number" min="0" value={form.totalCopies}
+              <input type="number" min="0" max={MAX_COPIES} value={form.totalCopies}
                 onChange={e => update('totalCopies', parseInt(e.target.value) || 0)}
                 className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 text-ink-900" />
             </div>
             <div>
               <label className="text-xs font-semibold text-ink-500 uppercase tracking-wider mb-1.5 block">Available Copies</label>
-              <input type="number" min="0" value={form.availableCopies}
+              <input type="number" min="0" max={form.totalCopies} value={form.availableCopies}
                 onChange={e => update('availableCopies', parseInt(e.target.value) || 0)}
                 className="w-full px-4 py-2.5 border border-ink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 text-ink-900" />
             </div>

@@ -88,17 +88,37 @@ export default function BookDetailModal({ book, onClose, onAddReview, activeBorr
     }
   };
 
+  // Old handleReview had no catch, so errors from addReview were never shown to the user.
+  //   const handleReview = async () => {
+  //     if (!reviewForm.comment.trim()) return toast.error('Write a review comment');
+  //     setSubmitting(true);
+  //     try {
+  //       await onAddReview(book.id, {
+  //         ...reviewForm,
+  //         userName: user.displayName || user.email,
+  //         userPhoto: user.photoURL || null,
+  //       });
+  //       setReviewForm({ rating: 5, comment: '' });
+  //       toast.success('Review added!');
+  //     } finally {
+  //       setSubmitting(false);
+  //     }
+  //   };
+
   const handleReview = async () => {
     if (!reviewForm.comment.trim()) return toast.error('Write a review comment');
     setSubmitting(true);
     try {
       await onAddReview(book.id, {
         ...reviewForm,
+        userId: user.uid,
         userName: user.displayName || user.email,
         userPhoto: user.photoURL || null,
       });
       setReviewForm({ rating: 5, comment: '' });
       toast.success('Review added!');
+    } catch (err) {
+      toast.error(err.message || 'Could not add the review.');
     } finally {
       setSubmitting(false);
     }

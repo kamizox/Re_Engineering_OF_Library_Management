@@ -172,20 +172,41 @@ export function useBooks() {
     await remove(dbRef(db, `books/${id}`));
   }
 
+  // Old addReview pushed the review and then added it to the average a second time, and let one
+  // user review the same book many times. Rewritten below.
+  //   async function addReview(bookId, review) {
+  //     const reviewsRef = dbRef(db, `books/${bookId}/reviews`);
+  //     await push(reviewsRef, { ...review, createdAt: Date.now() });
+
+  //     const bookSnap = await get(dbRef(db, `books/${bookId}`));
+  //     if (bookSnap.exists()) {
+  //       const book = bookSnap.val();
+  //       const reviews = book.reviews ? Object.values(book.reviews) : [];
+  //       const allReviews = [...reviews, review];
+  //       const avgRating = allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length;
+  //       await update(dbRef(db, `books/${bookId}`), { rating: Math.round(avgRating * 10) / 10 });
+  //     }
+  //   }
+
   async function addReview(bookId, review) {
-    const reviewsRef = dbRef(db, `books/${bookId}/reviews`);
-    await push(reviewsRef, { ...review, createdAt: Date.now() });
-
-    const bookSnap = await get(dbRef(db, `books/${bookId}`));
-    if (bookSnap.exists()) {
-      const book = bookSnap.val();
-      const reviews = book.reviews ? Object.values(book.reviews) : [];
-      const allReviews = [...reviews, review];
-      const avgRating = allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length;
-      await update(dbRef(db, `books/${bookId}`), { rating: Math.round(avgRating * 10) / 10 });
+    const rating = Number(review.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new Error('Rating must be a whole number from 1 to 5.');
     }
-  }
 
+    const bookRef = dbRef(db, `books/${bookId}`);
+    const before = await get(bookRef);
+    const existing = before.exists() && before.val().reviews ? Object.values(before.val().reviews) : [];
+    if (review.userId && existing.some(r => r.userId === review.userId)) {
+      throw new Error('You have already reviewed this book.');
+    }
+
+    await push(dbRef(db, `books/${bookId}/reviews`), { ...review, rating, createdAt: Date.now() });
+
+    const all = [...existing, { rating }];
+    const avgRating = all.reduce((s, r) => s + Number(r.rating), 0) / all.length;
+    await update(bookRef, { rating: Math.round(avgRating * 10) / 10 });
+  }
 
   // Borrow: lower availableCopies by 1 (atomically) and record the borrow for this user
   async function borrowBook(book, user) {
